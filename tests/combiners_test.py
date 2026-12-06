@@ -1172,6 +1172,25 @@ class VectorSumCombinerTest(parameterized.TestCase):
         for value in m['vector_sum']:
             self.assertAlmostEqual(value, 0, delta=1e-1)
 
+    @parameterized.parameters(dict(already_enforced=False, expected_max_norm=5),
+                              dict(already_enforced=True, expected_max_norm=15))
+    def test_noise_max_norm_when_contribution_bounds_already_enforced(
+            self, already_enforced, expected_max_norm):
+        aggregate_params = ap.AggregateParams(
+            metrics=[ap.Metrics.VECTOR_SUM],
+            max_partitions_contributed=2,
+            max_contributions_per_partition=3,
+            vector_size=1,
+            vector_max_norm=5,
+            vector_norm_kind=ap.NormKind.Linf,
+            contribution_bounds_already_enforced=already_enforced)
+        params = dp_combiners.CombinerParams(
+            _create_mechanism_spec(no_noise=False), aggregate_params)
+
+        noise_params = params.additive_vector_noise_params
+
+        self.assertEqual(noise_params.max_norm, expected_max_norm)
+
     def test_compute_metrics_with_noise(self):
         combiner = self._create_combiner(no_noise=False, vector_size=2)
         accumulator = np.array([1, 3])

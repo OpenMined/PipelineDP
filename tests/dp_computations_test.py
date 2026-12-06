@@ -804,6 +804,34 @@ class AdditiveMechanismTests(parameterized.TestCase):
         self.assertEqual(sensitivities.l1, 20)
         self.assertEqual(sensitivities.l2, 10.0)
 
+    def test_compute_sensitivities_for_sum_bounds_already_enforced(self):
+        params = aggregate_params.AggregateParams(
+            metrics=[aggregate_params.Metrics.SUM],
+            max_partitions_contributed=4,
+            max_contributions_per_partition=11,
+            min_sum_per_partition=-2,
+            max_sum_per_partition=5,
+            contribution_bounds_already_enforced=True)
+        sensitivities = dp_computations.compute_sensitivities_for_sum(params)
+        self.assertEqual(sensitivities.l0, 4)
+        self.assertEqual(sensitivities.linf, 55)
+        self.assertEqual(sensitivities.l1, 220)
+        self.assertEqual(sensitivities.l2, 110.0)
+
+    def test_compute_sensitivities_for_sum_max_contributions_already_enforced(
+            self):
+        params = aggregate_params.AggregateParams(
+            metrics=[aggregate_params.Metrics.SUM],
+            max_contributions=5,
+            min_sum_per_partition=-1,
+            max_sum_per_partition=3,
+            contribution_bounds_already_enforced=True)
+        sensitivities = dp_computations.compute_sensitivities_for_sum(params)
+        self.assertIsNone(sensitivities.l0)
+        self.assertIsNone(sensitivities.linf)
+        self.assertEqual(sensitivities.l1, 3 * 5)
+        self.assertEqual(sensitivities.l2, 3 * 5)
+
     def test_compute_sensitivities_for_sum_max_contributions(self):
         params = create_aggregate_params(max_contributions=5,
                                          min_value=-1,
