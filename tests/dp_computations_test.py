@@ -1021,6 +1021,34 @@ class ExponentialMechanismTests(unittest.TestCase):
 
         self.assertEqual(chosen_value, 0)
 
+    def test_very_negative_scores_do_not_underflow(self):
+
+        class NegativeScoringFunction(
+                dp_computations.ExponentialMechanism.ScoringFunction):
+
+            def score(self, k) -> float:
+                # e^(-1e6 * k / 10) underflows to 0 for every k.
+                return -1e6 * k
+
+            @property
+            def global_sensitivity(self) -> float:
+                return 10
+
+            @property
+            def is_monotonic(self) -> bool:
+                return True
+
+        exponential_mechanism = dp_computations.ExponentialMechanism(
+            NegativeScoringFunction())
+
+        probs = exponential_mechanism._calculate_probabilities(
+            eps=1, inputs_to_score_col=[1, 2, 3])
+
+        np.testing.assert_allclose(probs, [1, 0, 0])
+        self.assertEqual(
+            exponential_mechanism.apply(eps=1, inputs_to_score_col=[1, 2, 3]),
+            1)
+
     def test_monotonic_single_value_scoring_function_returns_last_number(self):
 
         class SingleValueScoringFunction(

@@ -759,7 +759,10 @@ class ExponentialMechanism:
         denominator = self._scoring_function.global_sensitivity
         if not self._scoring_function.is_monotonic:
             denominator *= 2
-        weights = np.exp(scores * eps / denominator)
+        # Subtract the max score before exponentiating: it does not change the
+        # normalized probabilities, but prevents all weights from underflowing
+        # to 0 (which gives NaN probabilities) when the scores are very negative.
+        weights = np.exp((scores - scores.max()) * eps / denominator)
         return weights / weights.sum()
 
 
