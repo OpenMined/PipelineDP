@@ -360,6 +360,34 @@ class ParameterTuning(parameterized.TestCase):
         self.assertEqual([1, 3, 1, 3], candidates.max_sum_per_partition)
         self.assertEqual([0, 0, 0, 0], candidates.min_sum_per_partition)
 
+    def test_find_candidate_parameters_sum_tuned_count_linf_not_tuned(self):
+        mock_l0_histogram = histograms.Histogram(
+            histograms.HistogramType.L0_CONTRIBUTIONS, bins=[])
+        mock_l0_histogram.max_value = mock.Mock(return_value=6)
+        mock_linf_sum_contributions_histogram = histograms.Histogram(
+            histograms.HistogramType.LINF_SUM_CONTRIBUTIONS, [
+                _frequency_bin(max_value=1),
+                _frequency_bin(max_value=2),
+                _frequency_bin(max_value=3)
+            ])
+        mock_histograms = histograms.DatasetHistograms(
+            mock_l0_histogram, None, None,
+            mock_linf_sum_contributions_histogram, None, None, None, None, None)
+        parameters_to_tune = parameter_tuning.ParametersToTune(
+            max_partitions_contributed=True, max_sum_per_partition=True)
+
+        # COUNT is computed, but max_contributions_per_partition is not tuned.
+        candidates = parameter_tuning._find_candidate_parameters(
+            mock_histograms,
+            parameters_to_tune,
+            _get_aggregate_params(
+                [aggregate_params.Metrics.COUNT, aggregate_params.Metrics.SUM]),
+            max_candidates=5)
+        self.assertEqual([1, 1, 6, 6], candidates.max_partitions_contributed)
+        self.assertEqual([1, 1, 1, 1],
+                         candidates.max_contributions_per_partition)
+        self.assertEqual([1, 3, 1, 3], candidates.max_sum_per_partition)
+
     @parameterized.named_parameters(
         dict(
             testcase_name='COUNT',

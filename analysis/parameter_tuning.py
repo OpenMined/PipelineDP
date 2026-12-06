@@ -190,8 +190,8 @@ def _find_candidate_parameters(
     if tune_sum_linf:
         max_linf_len = max(max_linf_len, max(map(len, linf_sum_bounds)))
 
-    if tune_count_linf:
-        _pad_list(linf_count_bounds, max_linf_len)
+    # Also pad the non-tuned (1 element) COUNT bound, when SUM is tuned.
+    _pad_list(linf_count_bounds, max_linf_len)
     if tune_sum_linf:
         for a in linf_sum_bounds:
             _pad_list(a, max_linf_len)
