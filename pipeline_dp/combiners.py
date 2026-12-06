@@ -186,10 +186,13 @@ class CombinerParams:
     @property
     def additive_vector_noise_params(
             self) -> dp_computations.AdditiveVectorNoiseParams:
+        max_norm = self.aggregate_params.vector_max_norm
+        if self.aggregate_params.contribution_bounds_already_enforced:
+            max_norm *= self.aggregate_params.max_contributions_per_partition
         return dp_computations.AdditiveVectorNoiseParams(
             eps=self.eps,
             delta=self.delta,
-            max_norm=self.aggregate_params.vector_max_norm,
+            max_norm=max_norm,
             l0_sensitivity=self.aggregate_params.max_partitions_contributed,
             linf_sensitivity=self.aggregate_params.
             max_contributions_per_partition,

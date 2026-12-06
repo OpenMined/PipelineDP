@@ -846,6 +846,51 @@ class DpEngineTest(parameterized.TestCase):
         values = [x[1].sum for x in col]
         self.assertSequenceAlmostEqual(values, [1.0] * len(public_partitions))
 
+    def _sum_noise_stddev_with_bounds_already_enforced(
+            self, noise_kind, max_partitions_contributed, bounds):
+        accountant = budget_accounting.NaiveBudgetAccountant(total_epsilon=1,
+                                                             total_delta=1e-6)
+        engine = self._create_dp_engine_default(accountant=accountant)
+        params = pipeline_dp.AggregateParams(
+            noise_kind=noise_kind,
+            metrics=[pipeline_dp.Metrics.SUM],
+            max_partitions_contributed=max_partitions_contributed,
+            max_contributions_per_partition=20,
+            contribution_bounds_already_enforced=True,
+            output_noise_stddev=True,
+            **bounds)
+        data_extractors = pipeline_dp.DataExtractors(
+            partition_extractor=lambda x: x[0], value_extractor=lambda x: x[1])
+
+        col = engine.aggregate([("pk", 1.0)] * 20, params, data_extractors,
+                               ["pk"])
+        accountant.compute_budgets()
+        return list(col)[0][1].sum_noise_stddev
+
+    def test_contribution_bounds_already_enforced_sum_noise_covers_all_rows(
+            self):
+        stddev = self._sum_noise_stddev_with_bounds_already_enforced(
+            pipeline_dp.NoiseKind.LAPLACE,
+            max_partitions_contributed=1,
+            bounds=dict(min_sum_per_partition=0, max_sum_per_partition=1))
+
+        self.assertAlmostEqual(stddev, 20 * np.sqrt(2))
+
+    @parameterized.product(noise_kind=list(pipeline_dp.NoiseKind),
+                           max_partitions_contributed=[1, 3])
+    def test_contribution_bounds_already_enforced_sum_bounds_match_value_bounds(
+            self, noise_kind, max_partitions_contributed):
+        per_partition = self._sum_noise_stddev_with_bounds_already_enforced(
+            noise_kind,
+            max_partitions_contributed,
+            bounds=dict(min_sum_per_partition=-1, max_sum_per_partition=2))
+        per_value = self._sum_noise_stddev_with_bounds_already_enforced(
+            noise_kind,
+            max_partitions_contributed,
+            bounds=dict(min_value=-1, max_value=2))
+
+        self.assertAlmostEqual(per_partition, per_value)
+
     def test_select_partitions(self):
         # This test is probabilistic, but the parameters were chosen to ensure
         # the test has passed at least 10000 runs.

@@ -266,7 +266,12 @@ class AggregateParams:
          complies with the bounds provided in max_partitions_contributed and
          max_contributions_per_partition. This option can be used if the dataset
          does not contain any identifiers that can be used to enforce
-         contribution bounds automatically.
+         contribution bounds automatically. Records are not grouped by privacy
+         ID, so min_sum_per_partition, max_sum_per_partition and
+         vector_max_norm are applied to each record, and the noise accounts for
+         up to max_contributions_per_partition such records per partition. If
+         each privacy unit already has a single record per partition, set
+         max_contributions_per_partition to 1.
         public_partitions_already_filtered: if true, it is assumed that records
          with partition_key which are not in public_partitions are already
          removed from the dataset. It can only be used with public partitions.
