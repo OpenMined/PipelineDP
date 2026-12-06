@@ -579,6 +579,21 @@ class PLDBudgetAccountantTest(unittest.TestCase):
         # thresholding gets 25% of total delta
         self.assertEqual(thresholding_budget.thresholding_delta, 1e-8 / 4)
 
+    def test_compute_budgets_thresholding_satisfies_total_epsilon(self):
+        # The noise std search must use the delta which remains after
+        # reserving thresholding delta. With (eps=0.3, delta=1e-5) the minimum
+        # std lies above the previous upper bound of the search (16).
+        accountant = budget_accounting.PLDBudgetAccountant(total_epsilon=0.3,
+                                                           total_delta=1e-5)
+        accountant.request_budget(
+            budget_accounting.MechanismType.GAUSSIAN_THRESHOLDING)
+        accountant.request_budget(budget_accounting.MechanismType.GAUSSIAN)
+        accountant.compute_budgets()
+
+        pld = accountant._compose_distributions(accountant.base_noise_std)
+        delta = 1e-5 - accountant._get_thresholding_delta()
+        self.assertLessEqual(pld.get_epsilon_for_delta(delta), 0.3)
+
     def test_compute_budgets_laplace_thresholding(self):
         accountant = budget_accounting.PLDBudgetAccountant(total_epsilon=1.0,
                                                            total_delta=1e-8)
