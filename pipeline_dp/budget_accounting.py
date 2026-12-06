@@ -649,13 +649,18 @@ class PLDBudgetAccountant(BudgetAccountant):
         return high
 
     def _calculate_max_noise_std(self) -> float:
-        """Calculates an upper bound for the noise to satisfy the budget."""
+        """Calculates an upper bound for the noise to satisfy the budget.
+
+        It uses the same delta as _find_minimum_base_noise_std, i.e. total delta
+        minus the delta reserved for thresholding.
+        """
         max_noise_std = 1
         pld_epsilon = self._total_epsilon + 1
         while pld_epsilon > self._total_epsilon:
             max_noise_std *= 2
             pld = self._compose_distributions(max_noise_std)
-            pld_epsilon = pld.get_epsilon_for_delta(self._total_delta)
+            pld_epsilon = pld.get_epsilon_for_delta(
+                self._total_delta - self._get_thresholding_delta())
         return max_noise_std
 
     def _compose_distributions(
