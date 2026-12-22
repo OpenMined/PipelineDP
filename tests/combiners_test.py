@@ -579,6 +579,16 @@ class SumCombinerTest(parameterized.TestCase):
         self.assertEqual(0, combiner.create_accumulator([-10, 5, 3]))
         self.assertFalse(combiner.expects_per_partition_sampling())
 
+    def test_create_accumulator_ignores_none_values(self):
+        combiner = self._create_combiner(no_noise=True,
+                                         per_partition_bound=False)
+        self.assertEqual(2, combiner.create_accumulator([1, None, 1]))
+        self.assertEqual(0, combiner.create_accumulator([None]))
+        combiner = self._create_combiner(no_noise=True,
+                                         per_partition_bound=True)
+        self.assertEqual(2.5, combiner.create_accumulator([2, None, 0.5]))
+        self.assertEqual(0, combiner.create_accumulator([None]))
+
     @parameterized.named_parameters(
         dict(testcase_name='no_noise', no_noise=True, per_partition_bound=True),
         dict(testcase_name='noise', no_noise=False, per_partition_bound=False),
@@ -682,6 +692,8 @@ class MeanCombinerTest(parameterized.TestCase):
             combiner = self._create_combiner(no_noise)
             self.assertEqual((0, 0), combiner.create_accumulator([]))
             self.assertEqual((2, 0), combiner.create_accumulator([1, 3]))
+            self.assertEqual((2, 0), combiner.create_accumulator([1, None, 3]))
+            self.assertEqual((0, 0), combiner.create_accumulator([None]))
 
     def test_merge_accumulators(self):
         for no_noise in [False, True]:
@@ -729,6 +741,9 @@ class VarianceCombinerTest(parameterized.TestCase):
             combiner = self._create_combiner(no_noise)
             self.assertEqual((0, 0, 0), combiner.create_accumulator([]))
             self.assertEqual((2, -1, 1), combiner.create_accumulator([1, 2]))
+            self.assertEqual((2, -1, 1),
+                             combiner.create_accumulator([1, None, 2]))
+            self.assertEqual((0, 0, 0), combiner.create_accumulator([None]))
 
     def test_merge_accumulators(self):
         for no_noise in [False, True]:
@@ -877,6 +892,15 @@ class QuantileCombinerTest(parameterized.TestCase):
         params = dp_combiners.CombinerParams(mechanism_spec, aggregate_params)
         return dp_combiners.QuantileCombiner(params,
                                              percentiles_to_compute=percentiles)
+
+    def test_create_accumulator_ignores_none_values(self):
+        combiner = self._create_combiner(no_noise=True, percentiles=[50])
+
+        acc = combiner.create_accumulator([1, None, 3])
+
+        self.assertEqual([1, 3], acc.elements)
+        acc = combiner.create_accumulator([None])
+        self.assertEqual([], acc.elements)
 
     def test_compute_metrics_without_merge(self):
         # Arrange.
@@ -1135,6 +1159,17 @@ class VectorSumCombinerTest(parameterized.TestCase):
             [np.array([1, 2]), np.array([0.5, 0.5])])
 
         np.testing.assert_array_equal(result, [1.5, 2.5])
+
+    def test_create_accumulator_ignores_none_values(self):
+        combiner = self._create_combiner(no_noise=True,
+                                         vector_size=2,
+                                         vector_max_norm=999)
+
+        result = combiner.create_accumulator([[1, 2], None, [5, None], [3, 4]])
+
+        np.testing.assert_array_equal(result, [4, 6])
+        result = combiner.create_accumulator([None, [5, None]])
+        np.testing.assert_array_equal(result, [0, 0])
 
     def test_merge_accumulators(self):
         combiner = self._create_combiner(no_noise=True, vector_size=1)

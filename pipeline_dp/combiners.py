@@ -429,6 +429,7 @@ class SumCombiner(Combiner, AdditiveMechanismMixin):
         self._output_noise_stddev = params.output_noise_stddev
 
     def create_accumulator(self, values: Iterable[float]) -> AccumulatorType:
+        values = [value for value in values if value is not None]
         if self._bounding_per_partition:
             # Sum values and clip.
             return np.clip(sum(values), self._min_bound, self._max_bound)
@@ -501,6 +502,7 @@ class MeanCombiner(Combiner, MechanismContainerMixin):
             params)
 
     def create_accumulator(self, values: Iterable[float]) -> AccumulatorType:
+        values = [value for value in values if value is not None]
         middle = dp_computations.compute_middle(self._min_value,
                                                 self._max_value)
         normalized_values = np.clip(values, self._min_value,
@@ -576,6 +578,7 @@ class VarianceCombiner(Combiner):
         self._metrics_to_compute = metrics_to_compute
 
     def create_accumulator(self, values: Iterable[float]) -> AccumulatorType:
+        values = [value for value in values if value is not None]
         min_value = self._params.aggregate_params.min_value
         max_value = self._params.aggregate_params.max_value
         middle = dp_computations.compute_middle(min_value, max_value)
@@ -722,6 +725,8 @@ class QuantileCombiner(Combiner):
             self._params.aggregate_params.max_value,
         )
         for value in values:
+            if value is None:
+                continue
             acc.add_entry(value)
         return acc
 
@@ -907,19 +912,25 @@ class VectorSumCombiner(Combiner):
 
     def create_accumulator(self,
                            values: Iterable[ArrayLike]) -> AccumulatorType:
+        vector_size = self._params.aggregate_params.vector_size
         array_sum = None
         for val in values:
+            if val is None:
+                continue
             if not isinstance(val, np.ndarray):
                 val = np.array(val)
-            if val.shape != (self._params.aggregate_params.vector_size,):
+            if val.shape != (vector_size,):
                 raise TypeError(
-                    f"Shape mismatch: {val.shape} != {(self._params.aggregate_params.vector_size,)}"
-                )
+                    f"Shape mismatch: {val.shape} != {(vector_size,)}")
+            if val.dtype == object and any(coord is None for coord in val):
+                continue
             if array_sum is None:
                 # Copy, so that the caller's array is not modified below.
                 array_sum = val.astype(float)
             else:
                 array_sum += val
+        if array_sum is None:
+            array_sum = np.zeros((vector_size,), dtype=float)
         return self._clip_vector(array_sum)
 
     def _clip_vector(self, vec: np.ndarray):

@@ -846,6 +846,37 @@ class DpEngineTest(parameterized.TestCase):
         values = [x[1].sum for x in col]
         self.assertSequenceAlmostEqual(values, [1.0] * len(public_partitions))
 
+    def test_aggregate_with_none_values(self):
+        # Arrange.
+        accountant = budget_accounting.NaiveBudgetAccountant(total_epsilon=1e6,
+                                                             total_delta=0)
+        engine = self._create_dp_engine_default(accountant=accountant)
+        aggregate_params = pipeline_dp.AggregateParams(
+            metrics=[pipeline_dp.Metrics.COUNT, pipeline_dp.Metrics.SUM],
+            max_partitions_contributed=1,
+            max_contributions_per_partition=1,
+            min_value=0,
+            max_value=2)
+        data = [(0, 1.0), (1, 2.0), (2, None)]
+        data_extractors = pipeline_dp.DataExtractors(
+            privacy_id_extractor=lambda row: row[0],
+            partition_extractor=lambda row: "p",
+            value_extractor=lambda row: row[1])
+
+        # Act.
+        col = engine.aggregate(data,
+                               aggregate_params,
+                               data_extractors,
+                               public_partitions=["p"])
+        accountant.compute_budgets()
+        col = list(col)
+
+        # Assert.
+        self.assertLen(col, 1)
+        metrics = col[0][1]
+        self.assertAlmostEqual(3, metrics.sum, delta=1e-2)
+        self.assertAlmostEqual(3, metrics.count, delta=1e-2)
+
     def test_select_partitions(self):
         # This test is probabilistic, but the parameters were chosen to ensure
         # the test has passed at least 10000 runs.
